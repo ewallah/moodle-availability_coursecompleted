@@ -42,12 +42,12 @@ class frontend extends \core_availability\frontend {
     /**
      * Decides whether this plugin should be available in a given course.
      *
-     * @param stdClass $course Course object
-     * @param cm_info|null $cm Course-module currently being edited (null if none)
-     * @param section_info|null $section Section currently being edited (null if Course object)
+     * @param \stdClass $course Course object
+     * @param \cm_info|null $cm Course-module currently being edited (null if none)
+     * @param \section_info|null $section Section currently being edited (null if Course object)
      * @return bool True if there are completion criteria
     [] */
-    protected function allow_add($course, ?cm_info $cm = null, ?section_info $section = null) {
+    protected function allow_add($course, ?\cm_info $cm = null, ?\section_info $section = null) {
         global $DB, $USER;
 
         if (is_siteadmin()) {
@@ -67,12 +67,12 @@ class frontend extends \core_availability\frontend {
     /**
      * Get JavaScript initialization parameters.
      *
-     * @param stdClass $currentcourse The course object.
-     * @param cm_info|null $cm The course module info.
-     * @param section_info|null $section The section info.
+     * @param \stdClass $currentcourse The course object.
+     * @param \cm_info|null $cm The course module info.
+     * @param \section_info|null $section The section info.
      * @return array The JavaScript initialization parameters.
      */
-    protected function get_javascript_init_params($currentcourse, ?cm_info $cm = null, ?section_info $section = null) {
+    protected function get_javascript_init_params($currentcourse, ?\cm_info $cm = null, ?\section_info $section = null) {
         global $DB;
         $courses = get_courses();
         $withcriteria = $DB->get_fieldset_select('course_completion_criteria', 'DISTINCT course', '');
