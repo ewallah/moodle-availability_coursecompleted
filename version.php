@@ -29,5 +29,5 @@ $plugin->component = 'availability_coursecompleted';
 $plugin->maturity = MATURITY_STABLE;
 $plugin->release = 'v5.5.4';
 $plugin->version = 2026111400;
-$plugin->requires = 2026042000;
-$plugin->supported = [502, 503];
+$plugin->requires = 2025100600;
+$plugin->supported = [501, 503];
