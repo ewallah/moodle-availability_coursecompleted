@@ -209,10 +209,11 @@ final class advanced_test extends \advanced_testcase {
         $this->assertTrue(\phpunit_util::call_internal_method($frontend, 'allow_add', [$this->course, null, $sections[1]], $name));
         $arr = \phpunit_util::call_internal_method($frontend, 'get_javascript_init_params', [$this->course], $name);
         $arr = reset($arr);
-        $this->assertCount(3, $arr);
-        $this->assertEquals(['id' => 0, 'name' => 'Current course'], $arr[0]);
-        $this->assertEquals(['id' => $this->othercourse->id, 'name' => $this->othercourse->shortname], $arr[1]);
-        $arr = \phpunit_util::call_internal_method($frontend, 'get_javascript_strings', [$this->course, $this->cm], $name);
+        $this->assertCount(2, $arr);
+        $this->assertEquals(['id' => 0, 'name' => 'Current course'], $arr[1]);
+        $this->assertEquals(['id' => $this->othercourse->id, 'name' => $this->othercourse->shortname], $arr[0]);
+        $params = [$this->course, $this->cm, $sections[1]];
+        $arr = \phpunit_util::call_internal_method($frontend, 'get_javascript_strings', $params, $name);
         $this->assertEquals(['title', 'select'], $arr);
 
         $info = new \core_availability\mock_info_module($this->userid, $this->cm);
@@ -384,5 +385,28 @@ final class advanced_test extends \advanced_testcase {
         $this->assertFalse($cond->is_available(false, $info, false, $this->userid));
         $this->assertFalse($cond->is_available(true, $info, false, $this->userid));
         $this->assertFalse($cond->is_available(true, $info, true, $this->userid));
+    }
+
+    /**
+     * Tests a restricted module.
+     */
+    public function test_restricted_module(): void {
+        global $DB;
+        $sections = get_fast_modinfo($this->course)->get_section_info_all();
+        $structure = (object)[
+            'op' => '|',
+            'show' => true,
+            'c' => [(object)['type' => 'coursecompleted', 'id' => true, 'courseid' => $this->othercourse->id]],
+        ];
+        $tree = new tree($structure);
+        $DB->set_field('course_modules', 'availability', json_encode($tree->save()), ['id' => $this->cm->id]);
+        $DB->set_field('course_sections', 'availability', json_encode($tree->save()), ['id' => $sections[1]->id]);
+        rebuild_course_cache($this->course->id, true);
+        $frontend = new frontend();
+        $name = 'availability_coursecompleted\frontend';
+        $params = [$this->course, $this->cm, $sections[1]];
+        $arr = \phpunit_util::call_internal_method($frontend, 'get_javascript_init_params', $params, $name);
+        $arr = reset($arr);
+        $this->assertCount(4, $arr);
     }
 }

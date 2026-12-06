@@ -73,17 +73,48 @@ class frontend extends \core_availability\frontend {
      * @return array The JavaScript initialization parameters.
      */
     protected function get_javascript_init_params($currentcourse, ?\cm_info $cm = null, ?\section_info $section = null) {
-        global $DB;
-        $courses = get_courses();
-        $withcriteria = $DB->get_fieldset_select('course_completion_criteria', 'DISTINCT course', '');
-        $withcriteria = array_flip($withcriteria);
-        $arr = [['id' => 0, 'name' => get_string('currentcourse')]];
-        foreach ($courses as $course) {
-            if (isset($withcriteria[$course->id]) && $course->id !== $currentcourse->id) {
-                $arr[] = ['id' => $course->id, 'name' => format_string($course->shortname)];
+        global $DB, $USER;
+        $arr = [];
+        $match = '/"type"\s*:\s*"coursecompleted"[^}]*"courseid"\s*:\s*(\d+)/';
+        $founds = [];
+        if ($cm) {
+            // The course module can contain a value someone does not have access to.
+            if ($current = $DB->get_field('course_modules', 'availability', ['id' => $cm->id])) {
+                $ids = fn(string $s) => array_map('intval', preg_match_all($match, $s, $m) ? $m[1] : []);
+                $founds = array_values($ids($current));
             }
         }
+        if ($section) {
+            // The course section can contain a value someone does not have access to.
+            if ($current = $DB->get_field('course_sections', 'availability', ['id' => $section->id])) {
+                $ids = fn(string $s) => array_map('intval', preg_match_all($match, $s, $m) ? $m[1] : []);
+                $founds = array_values($ids($current));
+            }
+        }
+        foreach ($founds as $found) {
+            if ($found != $currentcourse->id) {
+                $course = get_course($found);
+                $arr[] = ['id' => $found, 'name' => format_string($course->shortname)];
+            }
+        }
+        $courses = is_siteadmin() ? get_courses() : enrol_get_users_courses($USER->id, true, 'id, enablecompletion');
+        foreach ($courses as $course) {
+            if ($course->enablecompletion == 1) {
+                if (array_key_exists($course->id, $founds)) {
+                    continue;
+                }
+                if ($course->id == $currentcourse->id) {
+                    $arr[] = ['id' => 0, 'name' => get_string('currentcourse')];
+                } else {
+                    $completioninfo = new \completion_info($course);
+                    if ($completioninfo->has_criteria()) {
+                        $arr[] = ['id' => $course->id, 'name' => format_string($course->shortname)];
+                    }
 
+                    unset($completioninfo);
+                }
+            }
+        }
         return [$arr];
     }
 
