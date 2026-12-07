@@ -25,6 +25,8 @@ M.availability_coursecompleted.form.initInner = function(courses) {
 
 M.availability_coursecompleted.form.getNode = function(json) {
     // Create HTML structure.
+    var uniqueid = Y.guid().replace(/[^a-zA-Z0-9]/g, '');
+    var selectid = 'courses' + uniqueid;
     var tit = M.util.get_string('title', 'availability_coursecompleted');
     var html = '<label class="mb-3"><span class="p-r-1">' + tit + '</span>';
     html += '<span class="availability-coursecompleted"><select class="form-select" name="id" title="' + tit + '">';
@@ -32,17 +34,18 @@ M.availability_coursecompleted.form.getNode = function(json) {
     html += '<option value="0">' + M.util.get_string('no', 'moodle') + '</option>';
     html += '</select></span></label><br/>';
     var tut = M.util.get_string('select', 'availability_coursecompleted');
-    html += '<label class="mb-3"><span class="p-r-1">' + tut + '</span>';
-    html += '<select class="form-select" name="courses" title="courses">';
+    html += '<div class="mb-3 w-100"><label class="p-r-1" for="' + selectid + '">' + tut + '</label>';
+    html += '<select class="form-select" id="' + selectid + '" name="courses">';
     for (var i = 0; i < this.courses.length; i++) {
         var course = this.courses[i];
         // String has already been escaped using format_string.
         html += '<option value="' + course.id + '">' + course.name + '</option>';
     }
-    html += '</select></span></label>';
+    html += '</select></div>';
     var node = Y.Node.create('<span class="d-flex flex-wrap align-items-center">' + html + '</span>');
 
     // Set initial values (leave default 'choose' if creating afresh).
+    var courseid = '0';
     if (json.creating === undefined) {
         if (json.id !== undefined) {
             node.one('select[name=id]').set('value', '' + json.id);
@@ -50,11 +53,31 @@ M.availability_coursecompleted.form.getNode = function(json) {
             node.one('select[name=id]').set('value', 0);
         }
         if (json.courseid !== undefined) {
-            node.one('select[name=courses]').set('value', '' + json.courseid);
-        } else {
-            node.one('select[name=courses]').set('value', 0);
+            courseid = '' + json.courseid;
         }
     }
+    node.one('select[name=courses]').set('value', courseid);
+
+    // The node must be attached to the page before the autocomplete can be created.
+    var enhance = function() {
+        if (!node.inDoc()) {
+            Y.later(50, null, enhance);
+            return;
+        }
+        require(['core/form-autocomplete'], function(autocomplete) {
+            // The default 'noselection' and 'nosuggestions' strings of the autocomplete are used.
+            autocomplete.enhance('#' + selectid, false, '', M.util.get_string('select', 'availability_coursecompleted'))
+                .then(function() {
+                    // The core adds an empty option to a single select so that it can be deselected. Deselecting is done
+                    // with the X of the selection, so this option is excluded from the suggestions.
+                    node.getDOMNode().querySelectorAll('select[name=courses] option:not([value])').forEach(function(option) {
+                        option.setAttribute('data-enabled', 'disabled');
+                    });
+                    return true;
+                });
+        });
+    };
+    enhance();
 
     // Add event handlers (first time only).
     if (!M.availability_coursecompleted.form.addedEvents) {
@@ -71,7 +94,8 @@ M.availability_coursecompleted.form.getNode = function(json) {
 
 M.availability_coursecompleted.form.fillValue = function(value, node) {
     value.id = parseInt(node.one('select[name=id]').get('value'));
-    value.courseid = parseInt(node.one('select[name=courses]').get('value'));
+    // No selection means the current course.
+    value.courseid = parseInt(node.one('select[name=courses]').get('value')) || 0;
 };
 
 
